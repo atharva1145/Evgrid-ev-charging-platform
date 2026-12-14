@@ -1,0 +1,72 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: booking-service
+  datasource:
+    url: jdbc:h2:mem:evgrid_booking;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  flyway:
+    enabled: false
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      stationService:
+        slidingWindowSize: 10
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+  retry:
+    instances:
+      stationService:
+        maxAttempts: 2
+        waitDuration: 250ms
+
+evgrid:
+  infra:
+    mode: local
+  station-service:
+    url: http://localhost:8081
+  booking:
+    default-hold-seconds: 300
+
+---
+spring:
+  config:
+    activate:
+      on-profile: docker
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:5432/evgrid_booking
+    driver-class-name: org.postgresql.Driver
+    username: ${DB_USER:evgrid}
+    password: ${DB_PASSWORD:evgrid_secret}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: 6379
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+  autoconfigure:
+    exclude: []
+
+evgrid:
+  infra:
+    mode: distributed
+  station-service:
+    url: ${STATION_SERVICE_URL:http://station-service:8081}

@@ -1,0 +1,45 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          globalcors:
+            cors-configurations:
+              '[/**]':
+                allowedOriginPatterns: "*"
+                allowedMethods: "*"
+                allowedHeaders: "*"
+          routes:
+            - id: station-service
+              uri: ${STATION_SERVICE_URL:http://station-service:8081}
+              predicates:
+                - Path=/api/auth/**,/api/stations/**,/api/charging-points/**,/api/connectors/**
+            - id: booking-service
+              uri: ${BOOKING_SERVICE_URL:http://booking-service:8082}
+              predicates:
+                - Path=/api/bookings/**
+            - id: session-service
+              uri: ${SESSION_SERVICE_URL:http://session-service:8083}
+              predicates:
+                - Path=/api/sessions/**,/api/ocpp/**
+            - id: session-ocpp-ws
+              uri: ${SESSION_WS_URL:ws://session-service:8083}
+              predicates:
+                - Path=/ocpp/**
+            - id: payment-service
+              uri: ${PAYMENT_SERVICE_URL:http://payment-service:8084}
+              predicates:
+                - Path=/api/payments/**
+            - id: notification-service
+              uri: ${NOTIFICATION_SERVICE_URL:http://notification-service:8085}
+              predicates:
+                - Path=/api/notifications/**
+            - id: notification-ws
+              uri: ${NOTIFICATION_WS_URL:ws://notification-service:8085}
+              predicates:
+                - Path=/ws/**

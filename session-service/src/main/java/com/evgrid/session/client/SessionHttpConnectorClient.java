@@ -1,0 +1,66 @@
+package com.evgrid.session.client;
+
+import com.evgrid.common.exception.ApiException;
+import com.evgrid.common.model.ConnectorStatus;
+import com.evgrid.common.security.JwtService;
+import com.evgrid.common.spi.ConnectorDirectoryClient;
+import com.evgrid.common.spi.ConnectorSnapshot;
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
+import io.github.resilience4j.retry.annotation.Retry;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+
+@Component("sessionHttpConnectorClient")
+@ConditionalOnMissingBean(ConnectorDirectoryClient.class)
+public class SessionHttpConnectorClient implements ConnectorDirectoryClient {
+
+    private final RestClient restClient;
+    private final JwtService jwtService;
+
+    public SessionHttpConnectorClient(
+            @Value("${evgrid.station-service.url:http://localhost:8081}") String baseUrl,
+            JwtService jwtService) {
+        this.restClient = RestClient.builder().baseUrl(baseUrl).build();
+        this.jwtService = jwtService;
+    }
+
+    @Override
+    @CircuitBreaker(name = "stationService", fallbackMethod = "getConnectorFallback")
+    @Retry(name = "stationService")
+    public ConnectorSnapshot getConnector(UUID connectorId) {
+        return restClient.get()
+                .uri("/api/connectors/{id}", connectorId)
+                .header("Authorization", "Bearer " + jwtService.generateToken("session-service", "OPERATOR"))
+                .retrieve()
+                .body(ConnectorSnapshot.class);
+    }
+
+    @Override
+    @CircuitBreaker(name = "stationService", fallbackMethod = "updateConnectorFallback")
+    @Retry(name = "stationService")
+    public ConnectorSnapshot updateConnectorStatus(UUID connectorId, ConnectorStatus newStatus, String reason) {
+        return restClient.patch()
+                .uri("/api/connectors/{id}/status", connectorId)
+                .header("Authorization", "Bearer " + jwtService.generateToken("session-service", "OPERATOR"))
+                .body(Map.of("status", newStatus.name(), "reason", reason != null ? reason : "SESSION_SYNC"))
+                .retrieve()
+                .body(ConnectorSnapshot.class);
+    }
+
+    @SuppressWarnings("unused")
+    private ConnectorSnapshot getConnectorFallback(UUID connectorId, Throwable ex) {
+        throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "STATION_SERVICE_UNAVAILABLE",
+                "Station service unavailable: " + ex.getMessage());
+    }
+
+    @SuppressWarnings("unused")
+    private ConnectorSnapshot updateConnectorFallback(UUID connectorId, ConnectorStatus newStatus, String reason, Throwable ex) {
+        throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "STATION_SERVICE_UNAVAILABLE",
+                "Station service unavailable: " + ex.getMessage());
+    }
+}

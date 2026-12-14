@@ -1,0 +1,40 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: evgrid-local-suite
+  datasource:
+    url: jdbc:h2:mem:evgrid_suite;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  flyway:
+    enabled: false
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration
+
+evgrid:
+  infra:
+    mode: local
+  security:
+    enabled: true
+    jwt-secret: evgrid-platform-dev-hmac-sha256-secret-key-2026
+    jwt-expiration-seconds: 86400
+  booking:
+    default-hold-seconds: 300
+  telemetry:
+    sim-seconds-per-tick: 45.0
+    idle-fee-per-minute: 0.25
+  billing:
+    session-fee: 0.75
+    tax-rate: 0.08
+  ocm:
+    base-url: https://api.openchargemap.io/v3/poi/
+    api-key: ${OCM_API_KEY:}
